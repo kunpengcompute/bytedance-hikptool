@@ -23,10 +23,6 @@
 	dh $@
 
 override_dh_auto_configure:
-	# Extract source tarball if not already extracted
-	if [ ! -d "hikptool" ]; then \
-		tar -xzf hikptool-1.0.0.tar.gz; \
-	fi
 	# Create build directory and configure with cmake
 	mkdir -p build
 	cd build && cmake ../hikptool
