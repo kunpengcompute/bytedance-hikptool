@@ -1,0 +1,119 @@
+hikptool (1.0.0-20) unstable; urgency=medium
+
+  * Fix code review comments, and add roce dfx registers.
+
+ -- veega2022 <zhuweijia@huawei.com>  Tue, 17 Jun 2025 10:00:00 +0800
+
+hikptool (1.0.0-19) unstable; urgency=medium
+
+  * The cpu_ring command is added.
+
+ -- veega2022 <zhuweijia@huawei.com>  Fri, 09 May 2025 10:00:00 +0800
+
+hikptool (1.0.0-18) unstable; urgency=medium
+
+  * hikptool: ras: Add support for exporting black box data to file.
+
+ -- Bing Xia <xiabing14@h-partners.com>  Fri, 18 Apr 2025 10:00:00 +0800
+
+hikptool (1.0.0-17) unstable; urgency=medium
+
+  * The HCCS and SDMA modules and the log collection function are added
+
+ -- veega2022 <zhuweijia@huawei.com>  Tue, 18 Mar 2025 10:00:00 +0800
+
+hikptool (1.0.0-16) unstable; urgency=medium
+
+  * Synchronize code, Modify the review comments to increase the reliability of the code
+
+ -- veega2022 <zhuweijia@huawei.com>  Thu, 21 Nov 2024 10:00:00 +0800
+
+hikptool (1.0.0-15) unstable; urgency=medium
+
+  * Synchronize code, the DFX register of the ECAM is added when the PCIe dumps registers
+
+ -- veega2022 <zhuweijia@huawei.com>  Thu, 23 May 2024 10:00:00 +0800
+
+hikptool (1.0.0-14) unstable; urgency=medium
+
+  * Synchronize code, fix some issues with ROH, PCIE and NIC modules
+
+ -- veega2022 <zhuweijia@huawei.com>  Wed, 24 Apr 2024 10:00:00 +0800
+
+hikptool (1.0.0-13) unstable; urgency=medium
+
+  * Synchronize the code and add the DFX of the roce module to resolve some review comments
+
+ -- veega2022 <zhuweijia@huawei.com>  Thu, 16 Nov 2023 10:00:00 +0800
+
+hikptool (1.0.0-12) unstable; urgency=medium
+
+  * Added DFX for UB, NIC, MAC modules, fixed some bugs
+
+ -- veega2022 <zhuweijia@huawei.com>  Fri, 20 Oct 2023 10:00:00 +0800
+
+hikptool (1.0.0-11) unstable; urgency=medium
+
+  * fix compiling specifications check problem
+
+ -- veega2022 <zhuweijia@huawei.com>  Sat, 03 Jun 2023 10:00:00 +0800
+
+hikptool (1.0.0-10) unstable; urgency=medium
+
+  * sync code: fix PCIe and serdes, roh module problem
+
+ -- veega2022 <zhuweijia@huawei.com>  Tue, 30 May 2023 10:00:00 +0800
+
+hikptool (1.0.0-9) unstable; urgency=medium
+
+  * fix sas device info print error bug
+
+ -- veega2022 <zhuweijia@huawei.com>  Thu, 06 Apr 2023 10:00:00 +0800
+
+hikptool (1.0.0-8) unstable; urgency=medium
+
+  * fix security compilation PIE issue
+
+ -- veega2022 <zhuweijia@huawei.com>  Wed, 15 Mar 2023 10:00:00 +0800
+
+hikptool (1.0.0-7) unstable; urgency=medium
+
+  * fix compiler security option problem
+
+ -- veega2022 <zhuweijia@huawei.com>  Tue, 13 Dec 2022 10:00:00 +0800
+
+hikptool (1.0.0-6) unstable; urgency=medium
+
+  * Add socip patch for fix return -EINVAL when the parameter check fails
+
+ -- veega2022 <zhuweijia@huawei.com>  Mon, 12 Dec 2022 10:00:00 +0800
+
+hikptool (1.0.0-5) unstable; urgency=medium
+
+  * Add nic_ppp dump mac and vlan function and change the hikptool permission to 0500
+
+ -- veega2022 <zhuweijia@huawei.com>  Thu, 24 Nov 2022 10:00:00 +0800
+
+hikptool (1.0.0-4) unstable; urgency=medium
+
+  * change the hikptool permission to 4550
+
+ -- veega2022 <zhuweijia@huawei.com>  Wed, 16 Nov 2022 10:00:00 +0800
+
+hikptool (1.0.0-3) unstable; urgency=medium
+
+  * Add sas/sata features source code
+
+ -- veega2022 <zhuweijia@huawei.com>  Fri, 28 Oct 2022 10:00:00 +0800
+
+hikptool (1.0.0-2) unstable; urgency=medium
+
+  * Add roce/roh/cxl/serdes/socip/pcie features source code
+
+ -- veega2022 <zhuweijia@huawei.com>  Wed, 26 Oct 2022 10:00:00 +0800
+
+hikptool (1.0.0-1) unstable; urgency=medium
+
+  * First Debian Package Version Include hikptool Code
+
+ -- veega2022 <zhuweijia@huawei.com>  Wed, 12 Oct 2022 10:00:00 +0800 

@@ -1,0 +1,19 @@
+#!/bin/sh
+set -e
+
+# postinst script for hikptool
+#
+# see: dh_installdeb(1)
+
+case "$1" in
+    configure)
+        # Create symbolic links for library
+        ln -sf /usr/lib/libhikptdev.so.1.0.0 /usr/lib/libhikptdev.so
+        ln -sf /usr/lib/libhikptdev.so.1.0.0 /usr/lib/libhikptdev.so.1
+        
+        # Update shared library cache
+        ldconfig
+        ;;
+esac
+
+#DEBHELPER# 

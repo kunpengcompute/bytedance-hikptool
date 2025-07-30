@@ -1,0 +1,47 @@
+From 0d82e543f2fcf08c5a6b90a27af8d00f44e830db Mon Sep 17 00:00:00 2001
+From: veega2022 <zhuweijia@huawei.com>
+Date: Mon, 28 Jul 2025 11:45:28 +0800
+Subject: [PATCH 2/3] hikptool: Add serdes module submodule dump types
+
+Add serdes module submodule dump types,
+including CS and DS types.
+
+Signed-off-by: wujinzi <wujinzi@huawei.com>
+---
+ serdes/hikp_serdes.c | 3 ++-
+ serdes/hikp_serdes.h | 5 +++++
+ 2 files changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/serdes/hikp_serdes.c b/serdes/hikp_serdes.c
+index 01776df..f07f1b6 100644
+--- a/serdes/hikp_serdes.c
++++ b/serdes/hikp_serdes.c
+@@ -401,7 +401,8 @@ static int cmd_serdes_dump_help(struct major_cmd_ctrl *self, const char *argv)
+ 
+ static int cmd_serdes_dump_subcmds(struct major_cmd_ctrl *self, const char *argv)
+ {
+-	const char *set_cmds[HILINK_DUMP_TYPE_END] = { "cs", "ds", "csds", "ram", "subctrl"};
++	const char *set_cmds[HILINK_DUMP_TYPE_END] = { "cs", "ds", "csds", "ram", "subctrl",
++		"cs1", "cs2", "ds1", "ds2", "ds3"};
+ 	uint8_t i;
+ 
+ 	for (i = 0; i < HILINK_DUMP_TYPE_END; i++) {
+diff --git a/serdes/hikp_serdes.h b/serdes/hikp_serdes.h
+index 4ea969d..59aea69 100644
+--- a/serdes/hikp_serdes.h
++++ b/serdes/hikp_serdes.h
+@@ -76,6 +76,11 @@ enum hilink_dump_type_e {
+ 	HILINK_SERDES_REG_CSDS,
+ 	HILINK_SERDES_REG_RAM,
+ 	HILINK_SUBCTRL_REG,
++	HILINK_SERDES_REG_CS_PART1 = 5,
++	HILINK_SERDES_REG_CS_PART2,
++	HILINK_SERDES_REG_DS_PART1,
++	HILINK_SERDES_REG_DS_PART2,
++	HILINK_SERDES_REG_DS_PART3,
+ 	HILINK_DUMP_TYPE_END
+ };
+ 
+-- 
+2.45.0.windows.1
+

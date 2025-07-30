@@ -1,0 +1,465 @@
+From a24253e1a53ae199c8838f07ce3daa0ac6039894 Mon Sep 17 00:00:00 2001
+From: veega2022 <zhuweijia@huawei.com>
+Date: Tue, 10 Jun 2025 22:14:32 +0800
+Subject: [PATCH] hikptool: Code quality reinforcement
+
+Fixed some Code Security Review Comments
+Including: Out-of-bounds access risk,
+null pointer check
+
+Signed-off-by: veega2022 <zhuweijia@huawei.com>
+---
+ hccs/hikp_hccs.c                              |  2 +-
+ info_collect/hikp_collect_lib.c               | 23 +++++++++++---
+ net/nic/nic_dfx/hikp_nic_dfx.c                | 16 ++++++----
+ net/nic/nic_fd/hikp_nic_fd.c                  |  9 ++++++
+ net/nic/nic_fd/hikp_nic_fd.h                  |  1 +
+ net/nic/nic_log/hikp_nic_log.c                | 31 ++++++++++++++-----
+ .../roce_ext_common/hikp_roce_ext_common.c    | 10 ++++++
+ net/roce/roce_scc/hikp_roce_scc.c             | 12 ++++---
+ net/roce/roce_trp/hikp_roce_trp.c             | 12 ++++---
+ net/ub/ub_dfx/hikp_ub_dfx.c                   | 30 +++++++++++-------
+ net/ub/ub_ppp/hikp_unic_ppp.c                 | 13 +++++---
+ pcie/func_lib/pcie_func/pcie_reg_dump.c       |  7 ++++-
+ tool_lib/tool_cmd.c                           | 10 +++++-
+ 13 files changed, 128 insertions(+), 48 deletions(-)
+
+diff --git a/hccs/hikp_hccs.c b/hccs/hikp_hccs.c
+index 5ef4222..d979aad 100644
+--- a/hccs/hikp_hccs.c
++++ b/hccs/hikp_hccs.c
+@@ -106,7 +106,7 @@ static int hikp_hccs_cmd_send(struct hikp_cmd_header *req_header,
+ 		goto out;
+ 	}
+ 	if (cur_blk_size > buff_len ||
+-		cur_blk_size > sizeof(struct hikp_hccs_rsp)) {
++		cur_blk_size > sizeof(rsp->rsp_data)) {
+ 		HIKP_ERROR_PRINT("The firmware data size (%" PRIu64 ") greater than "
+ 				 "sw buffer(%zu) or hikp_hccs_rsp size(%zu).\n",
+ 				 cur_blk_size, buff_len, sizeof(struct hikp_hccs_rsp));
+diff --git a/info_collect/hikp_collect_lib.c b/info_collect/hikp_collect_lib.c
+index bada846..c4db315 100644
+--- a/info_collect/hikp_collect_lib.c
++++ b/info_collect/hikp_collect_lib.c
+@@ -102,10 +102,15 @@ int hikp_create_save_path(const char *name)
+ {
+ 	char collect_name[MAX_LOG_NAME_LEN] = {0};
+ 	time_t time_seconds = time(0);
+-	struct tm timeinfo;
++	struct tm timeinfo, *ptm;
+ 	int ret;
+ 
+-	localtime_r(&time_seconds, &timeinfo);
++	ptm = localtime_r(&time_seconds, &timeinfo);
++	if (!ptm) {
++		HIKP_ERROR_PRINT("failed to get time info.\n");
++		return -EINVAL;
++	}
++
+ 	if (name != NULL)
+ 		(void)snprintf((char *)collect_name, MAX_LOG_NAME_LEN,
+ 			"collect_%s_%04d%02d%02d%02d%02d%02d",
+@@ -201,12 +206,22 @@ static int hikp_collect_cmd_exec(const struct info_collect_cmd *cmd)
+ 		 * process just like when it succeeds.
+ 		 * */
+ 		if (execvp(cmd->args[ARGS_IDX0], cmd->args) < 0) {
+-			HIKP_ERROR_PRINT("execvp failed: %d\n", errno);
++			HIKP_ERROR_PRINT("%s: execvp failed %d\n", cmd->args[ARGS_IDX0], errno);
+ 			exit(EXIT_FAILURE);
+ 		}
+ 	} else if (pid > 0) {
+ 		/* Parent process */
+-		waitpid(pid, &status, 0);
++		if (waitpid(pid, &status, 0) < 0) {
++			HIKP_ERROR_PRINT("%s: waitpid() failure %d\n",
++					 cmd->args[ARGS_IDX0], errno);
++		} else if (WIFEXITED((unsigned int)status) &&
++			   (WEXITSTATUS((unsigned int)status) != 0)) {
++			HIKP_ERROR_PRINT("%s: child exit %u\n",
++					 cmd->args[ARGS_IDX0],
++					 WEXITSTATUS((unsigned int)status));
++			if (strcmp(cmd->args[ARGS_IDX0], "tar") == 0)
++				return -ECHILD;
++		}
+ 	} else {
+ 		HIKP_ERROR_PRINT("fork failed!\n");
+ 		return -ECHILD;
+diff --git a/net/nic/nic_dfx/hikp_nic_dfx.c b/net/nic/nic_dfx/hikp_nic_dfx.c
+index d6114de..c7737a8 100644
+--- a/net/nic/nic_dfx/hikp_nic_dfx.c
++++ b/net/nic/nic_dfx/hikp_nic_dfx.c
+@@ -406,9 +406,11 @@ static const struct dfx_type_name_parse g_dfx_ssu_name_parse[] = {
+ 
+ void hikp_nic_dfx_set_cmd_para(int idx)
+ {
+-	g_dfx_param.sub_cmd_code = g_dfx_module_parse[idx].sub_cmd_code;
+-	g_dfx_param.module_idx = idx;
+-	g_dfx_param.flag |= MODULE_SET_FLAG;
++	if (idx < (int)HIKP_ARRAY_SIZE(g_dfx_module_parse)) {
++		g_dfx_param.sub_cmd_code = g_dfx_module_parse[idx].sub_cmd_code;
++		g_dfx_param.module_idx = idx;
++		g_dfx_param.flag |= MODULE_SET_FLAG;
++	}
+ }
+ 
+ static void dfx_help_info(const struct major_cmd_ctrl *self)
+@@ -458,6 +460,7 @@ static int hikp_nic_dfx_get_blk(struct hikp_cmd_ret **cmd_ret,
+ static int hikp_nic_get_first_blk_dfx(struct nic_dfx_rsp_head_t *rsp_head, uint32_t **reg_data,
+ 				      uint32_t *max_dfx_size, uint32_t *version)
+ {
++	uint32_t reg_data_size = MAX_DFX_DATA_NUM * sizeof(uint32_t);
+ 	struct nic_dfx_rsp_t *dfx_rsp = NULL;
+ 	struct hikp_cmd_ret *cmd_ret = NULL;
+ 	int ret;
+@@ -482,11 +485,12 @@ static int hikp_nic_get_first_blk_dfx(struct nic_dfx_rsp_head_t *rsp_head, uint3
+ 		goto err_out;
+ 	}
+ 
+-	if (rsp_head->cur_blk_size > *max_dfx_size) {
++	if (rsp_head->cur_blk_size > *max_dfx_size || rsp_head->cur_blk_size > reg_data_size) {
+ 		free(*reg_data);
+ 		*reg_data = NULL;
+-		HIKP_ERROR_PRINT("blk0 reg_data copy size error, data size: 0x%x, max size: 0x%x\n",
+-				 rsp_head->cur_blk_size, *max_dfx_size);
++		HIKP_ERROR_PRINT("blk0 reg_data copy size error"
++				 "data size: 0x%x, max size: 0x%x, reg_data_size: 0x%x\n",
++				 rsp_head->cur_blk_size, *max_dfx_size, reg_data_size);
+ 		ret = -EINVAL;
+ 		goto err_out;
+ 	}
+diff --git a/net/nic/nic_fd/hikp_nic_fd.c b/net/nic/nic_fd/hikp_nic_fd.c
+index 10fee42..eace094 100644
+--- a/net/nic/nic_fd/hikp_nic_fd.c
++++ b/net/nic/nic_fd/hikp_nic_fd.c
+@@ -841,6 +841,7 @@ static void hikp_nic_fd_data_free(union nic_fd_feature_info *fd_data)
+ static int hikp_nic_check_fd_hw_info(const struct nic_fd_hw_info *hw_info,
+ 				     const struct fd_feature_cmd *fd_cmd)
+ {
++	uint16_t max_key_bytes, active_key_bits;
+ 	uint16_t i;
+ 
+ 	if (strcmp(fd_cmd->feature_name, NIC_FD_RULES_NAME) == 0) {
+@@ -863,6 +864,14 @@ static int hikp_nic_check_fd_hw_info(const struct nic_fd_hw_info *hw_info,
+ 				return -EOPNOTSUPP;
+ 			}
+ 		}
++
++		max_key_bytes = hikp_nic_get_tcam_data_size(hw_info->key_max_bit);
++		active_key_bits = hikp_nic_get_max_key_len(hw_info->mode);
++		if (active_key_bits > max_key_bytes * HIKP_BITS_PER_BYTE) {
++			HIKP_ERROR_PRINT("The active tcam bits(%u) is more than the max key bits(%d).\n",
++					 active_key_bits, max_key_bytes * HIKP_BITS_PER_BYTE);
++			return -EINVAL;
++		}
+ 	} else if (strcmp(fd_cmd->feature_name, NIC_FD_COUNTER_NAME) == 0) {
+ 		if (hw_info->alloc.stage_counter_num[NIC_FD_STAGE_1] == 0) {
+ 			HIKP_ERROR_PRINT("The stage1's counter number is zero.\n");
+diff --git a/net/nic/nic_fd/hikp_nic_fd.h b/net/nic/nic_fd/hikp_nic_fd.h
+index ce363c9..98577ff 100644
+--- a/net/nic/nic_fd/hikp_nic_fd.h
++++ b/net/nic/nic_fd/hikp_nic_fd.h
+@@ -113,6 +113,7 @@ struct nic_fd_key_cfg {
+ struct nic_fd_hw_info {
+ 	uint8_t mode;
+ 	uint8_t enable;
++	/* Max key bit width hwardware supported and unrelated to mode. */
+ 	uint16_t key_max_bit;
+ 	struct nic_fd_alloc alloc;
+ 	struct nic_fd_key_cfg key_cfg[NIC_FD_STAGE_NUM];
+diff --git a/net/nic/nic_log/hikp_nic_log.c b/net/nic/nic_log/hikp_nic_log.c
+index 0e2d556..4dd2721 100644
+--- a/net/nic/nic_log/hikp_nic_log.c
++++ b/net/nic/nic_log/hikp_nic_log.c
+@@ -56,30 +56,45 @@ static int hikp_nic_write_data_to_file(uint8_t *data, uint32_t len)
+ 	size_t write_cnt;
+ 	FILE *fp = NULL;
+ 	int ret;
++	int rc;
+ 
+ 	ret = generate_file_name(file_name, MAX_LOG_NAME_LEN, (const unsigned char *)"m7");
+ 	if (ret < 0)
+ 		return ret;
+ 
+-	ret = snprintf(g_log_path, sizeof(g_log_path), HIKP_LOG_DIR_PATH"%s", file_name);
+-	if (ret < 0) {
++	rc = snprintf(g_log_path, sizeof(g_log_path), HIKP_LOG_DIR_PATH"%s", file_name);
++	if (rc < 0) {
+ 		HIKP_ERROR_PRINT("creat log file path fail.\n");
+ 		return -EIO;
+ 	}
+-	(void)remove((const char *)g_log_path);
++
++	if (access((const char *)g_log_path, F_OK) == 0) {
++		if (remove((const char *)g_log_path)) {
++			HIKP_ERROR_PRINT("remove %s failed, errno is %d\n", g_log_path, errno);
++			return -errno;
++		}
++	}
++
+ 	fp = fopen(g_log_path, "w+");
+ 	if (fp == NULL) {
+ 		HIKP_ERROR_PRINT("open %s failed, errno is %d\n", g_log_path, errno);
+ 		return -errno;
+ 	}
+ 	write_cnt = fwrite(data, 1, len, fp);
+-	if (write_cnt != len)
+-		HIKP_ERROR_PRINT("write %s failed, write cnt %lu.\n", g_log_path, write_cnt);
++	if (write_cnt != len) {
++		HIKP_ERROR_PRINT("write %s failed, write cnt %zu.\n", g_log_path, write_cnt);
++		ret = -EAGAIN;
++	}
+ 
+ 	printf("dump m7 log completed, log file: %s.\n", g_log_path);
+-	(void)chmod(g_log_path, 0440);
+-	(void)fclose(fp);
+-	return 0;
++	/* Set the file permission to 0440 */
++	if (chmod(g_log_path, 0440))
++		HIKP_ERROR_PRINT("chmod %s failed, errno is %d\n", g_log_path, errno);
++
++	if (fclose(fp))
++		HIKP_ERROR_PRINT("close %s failed, errno is %d\n", g_log_path, errno);
++
++	return ret;
+ }
+ 
+ static int hikp_nic_get_blk_log(struct hikp_cmd_ret **cmd_ret, uint32_t blk_id)
+diff --git a/net/roce/roce_ext_common/hikp_roce_ext_common.c b/net/roce/roce_ext_common/hikp_roce_ext_common.c
+index 9c844f4..fda2cf8 100644
+--- a/net/roce/roce_ext_common/hikp_roce_ext_common.c
++++ b/net/roce/roce_ext_common/hikp_roce_ext_common.c
+@@ -96,6 +96,7 @@ static int hikp_roce_ext_get_res(enum roce_cmd_type cmd_type,
+ 	struct reg_data *reg = &output->reg;
+ 	struct hikp_cmd_ret *cmd_ret;
+ 	uint32_t remain_block;
++	size_t reg_data_size;
+ 	size_t cur_size;
+ 	int ret;
+ 
+@@ -144,6 +145,15 @@ static int hikp_roce_ext_get_res(enum roce_cmd_type cmd_type,
+ 	}
+ 
+ 	cur_size = res_head->cur_block_num * sizeof(uint32_t);
++	/*calculates the size of reg_data in the roce_ext_res_param structure.*/
++	reg_data_size = cmd_ret->rsp_data_num * sizeof(uint32_t) - sizeof(struct roce_ext_head);
++	if (cur_size + reg_array_length * sizeof(uint32_t) > reg_data_size) {
++		printf("hikptool roce_%s cur size error, cur_size: %zu, reg_data_size: %zu.\n",
++		       cmd_name, cur_size, reg_data_size);
++		ret = -EINVAL;
++		hikp_roce_ext_reg_data_free(reg);
++		goto get_data_error;
++	}
+ 	memcpy(reg->offset + block_id,
+ 	       (uint32_t *)&roce_ext_res->reg_data, cur_size);
+ 	memcpy(reg->data + block_id,
+diff --git a/net/roce/roce_scc/hikp_roce_scc.c b/net/roce/roce_scc/hikp_roce_scc.c
+index 67a2a1e..d7aaaa8 100644
+--- a/net/roce/roce_scc/hikp_roce_scc.c
++++ b/net/roce/roce_scc/hikp_roce_scc.c
+@@ -169,9 +169,10 @@ static int hikp_roce_scc_get_total_data_num(struct roce_scc_head *res_head,
+ 	}
+ 
+ 	cur_size = roce_scc_res->head.cur_block_num * sizeof(uint32_t);
+-	if (cur_size > max_size) {
++	if (cur_size > max_size || roce_scc_res->head.cur_block_num > ROCE_HIKP_SCC_REG_NUM) {
+ 		printf("hikptool roce_scc log data copy size error, "
+-		       "data size: 0x%zx, max size: 0x%zx\n", cur_size, max_size);
++		       "data size: 0x%zx, max size: 0x%zx, block_num: 0x%x\n",
++		       cur_size, max_size, roce_scc_res->head.cur_block_num);
+ 		ret = -EINVAL;
+ 		goto get_data_error;
+ 	}
+@@ -204,10 +205,11 @@ static int hikp_roce_scc_get_next_data(struct roce_scc_head *res_head,
+ 
+ 	roce_scc_res = (struct roce_scc_res_param *)cmd_ret->rsp_data;
+ 	cur_size = roce_scc_res->head.cur_block_num * sizeof(uint32_t);
+-	if (cur_size > data_size) {
+-		hikp_cmd_free(&cmd_ret);
++	if (cur_size > data_size || roce_scc_res->head.cur_block_num > ROCE_HIKP_SCC_REG_NUM) {
+ 		printf("hikptool roce_scc next log data copy size error, "
+-		       "data size: 0x%zx, max size: 0x%zx\n", cur_size, data_size);
++		       "data size: 0x%zx, max size: 0x%zx, block_num: 0x%x\n",
++		       cur_size, data_size, roce_scc_res->head.cur_block_num);
++		hikp_cmd_free(&cmd_ret);
+ 		return -EINVAL;
+ 	}
+ 	memcpy(*offset, roce_scc_res->reg_data.offset, cur_size);
+diff --git a/net/roce/roce_trp/hikp_roce_trp.c b/net/roce/roce_trp/hikp_roce_trp.c
+index 67dfb8e..8b34409 100644
+--- a/net/roce/roce_trp/hikp_roce_trp.c
++++ b/net/roce/roce_trp/hikp_roce_trp.c
+@@ -192,9 +192,10 @@ static int hikp_roce_trp_get_total_data_num(struct roce_trp_head *res_head,
+ 	}
+ 
+ 	cur_size = roce_trp_res->head.cur_block_num * sizeof(uint32_t);
+-	if (cur_size > max_size) {
++	if (cur_size > max_size || roce_trp_res->head.cur_block_num > ROCE_HIKP_TRP_REG_NUM) {
+ 		printf("hikptool roce_trp log data copy size error, "
+-		       "data size: 0x%zx, max size: 0x%zx\n", cur_size, max_size);
++		       "data size: 0x%zx, max size: 0x%zx, block_num: 0x%x\n",
++		       cur_size, max_size, roce_trp_res->head.cur_block_num);
+ 		hikp_roce_trp_reg_data_free(offset, data);
+ 		ret = -EINVAL;
+ 		goto get_data_error;
+@@ -229,10 +230,11 @@ static int hikp_roce_trp_get_next_data(struct roce_trp_head *res_head,
+ 	roce_trp_res = (struct roce_trp_res_param *)cmd_ret->rsp_data;
+ 	cur_size = roce_trp_res->head.cur_block_num * sizeof(uint32_t);
+ 
+-	if (cur_size > data_size) {
+-		hikp_cmd_free(&cmd_ret);
++	if (cur_size > data_size  || roce_trp_res->head.cur_block_num > ROCE_HIKP_TRP_REG_NUM) {
+ 		printf("hikptool roce_trp next log data copy size error, "
+-		       "data size: 0x%zx, max size: 0x%zx\n", cur_size, data_size);
++		       "data size: 0x%zx, max size: 0x%zx, block_num: 0x%x\n",
++		       cur_size, data_size, roce_trp_res->head.cur_block_num);
++		hikp_cmd_free(&cmd_ret);
+ 		return -EINVAL;
+ 	}
+ 	memcpy(*offset, roce_trp_res->reg_data.offset, cur_size);
+diff --git a/net/ub/ub_dfx/hikp_ub_dfx.c b/net/ub/ub_dfx/hikp_ub_dfx.c
+index 8a3e293..4929003 100644
+--- a/net/ub/ub_dfx/hikp_ub_dfx.c
++++ b/net/ub/ub_dfx/hikp_ub_dfx.c
+@@ -104,6 +104,7 @@ static int hikp_ub_get_first_blk_dfx(struct ub_dfx_rsp_head *rsp_head, uint32_t
+ 	struct ub_dfx_rsp *dfx_rsp = NULL;
+ 	struct hikp_cmd_ret *cmd_ret;
+ 	uint32_t rsp_data_size;
++	uint8_t cur_blk_size;
+ 	int ret;
+ 
+ 	ret = hikp_ub_dfx_get_blk_data(&cmd_ret, 0, g_ub_dfx_param.sub_cmd_code);
+@@ -127,18 +128,20 @@ static int hikp_ub_get_first_blk_dfx(struct ub_dfx_rsp_head *rsp_head, uint32_t
+ 	}
+ 
+ 	rsp_data_size = cmd_ret->rsp_data_num * REP_DATA_BLK_SIZE;
+-	if (rsp_data_size - sizeof(dfx_rsp->rsp_head) < rsp_head->cur_blk_size ||
+-	    *max_dfx_size < rsp_head->cur_blk_size) {
+-		HIKP_ERROR_PRINT("blk0 reg_data copy size error, rsp data size: %u, data size: %hhu, max size: %u\n",
+-				 rsp_data_size, rsp_head->cur_blk_size, *max_dfx_size);
++	cur_blk_size = rsp_head->cur_blk_size;
++	if (rsp_data_size - sizeof(dfx_rsp->rsp_head) < cur_blk_size ||
++	    *max_dfx_size < cur_blk_size || cur_blk_size > sizeof(dfx_rsp->reg_data)) {
++		HIKP_ERROR_PRINT("blk0 reg_data copy size error, rsp data size: %u, "
++				 "data size: %hhu, max size: %u\n",
++				 rsp_data_size, cur_blk_size, *max_dfx_size);
+ 		free(*reg_data);
+ 		*reg_data = NULL;
+ 		ret = -EINVAL;
+ 		goto err_out;
+ 	}
+-	memcpy(*reg_data, dfx_rsp->reg_data, rsp_head->cur_blk_size);
++	memcpy(*reg_data, dfx_rsp->reg_data, cur_blk_size);
+ 
+-	*max_dfx_size -= (uint32_t)rsp_head->cur_blk_size;
++	*max_dfx_size -= (uint32_t)cur_blk_size;
+ err_out:
+ 	hikp_cmd_free(&cmd_ret);
+ 
+@@ -151,6 +154,7 @@ static int hikp_ub_get_blk_dfx(struct ub_dfx_rsp_head *rsp_head, uint32_t blk_id
+ 	struct ub_dfx_rsp *dfx_rsp = NULL;
+ 	struct hikp_cmd_ret *cmd_ret;
+ 	uint32_t rsp_data_size;
++	uint8_t cur_blk_size;
+ 	int ret;
+ 
+ 	ret = hikp_ub_dfx_get_blk_data(&cmd_ret, blk_id, g_ub_dfx_param.sub_cmd_code);
+@@ -160,15 +164,17 @@ static int hikp_ub_get_blk_dfx(struct ub_dfx_rsp_head *rsp_head, uint32_t blk_id
+ 	dfx_rsp = (struct ub_dfx_rsp *)(cmd_ret->rsp_data);
+ 	*rsp_head = dfx_rsp->rsp_head;
+ 	rsp_data_size = cmd_ret->rsp_data_num * REP_DATA_BLK_SIZE;
+-	if (rsp_data_size - sizeof(dfx_rsp->rsp_head) < rsp_head->cur_blk_size ||
+-	    rsp_head->cur_blk_size > *max_dfx_size) {
+-		HIKP_ERROR_PRINT("blk%u reg_data copy size error, rsp data size: %u, data size: %hhu, max size: %u\n",
+-				 blk_id, rsp_data_size, rsp_head->cur_blk_size, *max_dfx_size);
++	cur_blk_size = rsp_head->cur_blk_size;
++	if (rsp_data_size - sizeof(dfx_rsp->rsp_head) < cur_blk_size ||
++	    *max_dfx_size < cur_blk_size || cur_blk_size > sizeof(dfx_rsp->reg_data)) {
++		HIKP_ERROR_PRINT("blk%u reg_data copy size error, rsp data size: %u, "
++				 "data size: %hhu, max size: %u\n",
++				 blk_id, rsp_data_size, cur_blk_size, *max_dfx_size);
+ 		ret = -EINVAL;
+ 		goto err_out;
+ 	}
+-	memcpy(reg_data, dfx_rsp->reg_data, rsp_head->cur_blk_size);
+-	*max_dfx_size -= (uint32_t)rsp_head->cur_blk_size;
++	memcpy(reg_data, dfx_rsp->reg_data, cur_blk_size);
++	*max_dfx_size -= (uint32_t)cur_blk_size;
+ 
+ err_out:
+ 	hikp_cmd_free(&cmd_ret);
+diff --git a/net/ub/ub_ppp/hikp_unic_ppp.c b/net/ub/ub_ppp/hikp_unic_ppp.c
+index 4c48e70..5f48ee6 100644
+--- a/net/ub/ub_ppp/hikp_unic_ppp.c
++++ b/net/ub/ub_ppp/hikp_unic_ppp.c
+@@ -90,6 +90,7 @@ static int hikp_unic_ppp_get_blk(struct hikp_cmd_header *req_header,
+ 	struct hikp_cmd_ret *cmd_ret;
+ 	struct unic_ppp_rsp *rsp;
+ 	uint32_t rsp_data_size;
++	uint8_t cur_blk_size;
+ 	int ret = 0;
+ 
+ 	cmd_ret = hikp_cmd_alloc(req_header, req_data, sizeof(*req_data));
+@@ -100,14 +101,16 @@ static int hikp_unic_ppp_get_blk(struct hikp_cmd_header *req_header,
+ 
+ 	rsp = (struct unic_ppp_rsp *)cmd_ret->rsp_data;
+ 	rsp_data_size = cmd_ret->rsp_data_num * REP_DATA_BLK_SIZE;
+-	if (rsp_data_size - sizeof(rsp->rsp_head) < rsp->rsp_head.cur_blk_size ||
+-	    buf_len < rsp->rsp_head.cur_blk_size) {
+-		HIKP_ERROR_PRINT("block context copy size error, data size: %u, buffer size: %zu, blk size: %hhu.\n",
+-				 rsp_data_size, buf_len, rsp->rsp_head.cur_blk_size);
++	cur_blk_size = rsp->rsp_head.cur_blk_size;
++	if (rsp_data_size - sizeof(rsp->rsp_head) < cur_blk_size ||
++	    buf_len < cur_blk_size || cur_blk_size > sizeof(rsp->rsp_data)) {
++		HIKP_ERROR_PRINT("block context copy size error, data size: %u, "
++				 "buffer size: %zu, blk size: %hhu.\n",
++				 rsp_data_size, buf_len, cur_blk_size);
+ 		ret = -EINVAL;
+ 		goto out;
+ 	}
+-	memcpy(buf, rsp->rsp_data, rsp->rsp_head.cur_blk_size);
++	memcpy(buf, rsp->rsp_data, cur_blk_size);
+ 	memcpy(rsp_head, &rsp->rsp_head, sizeof(struct unic_ppp_rsp_head));
+ 
+ out:
+diff --git a/pcie/func_lib/pcie_func/pcie_reg_dump.c b/pcie/func_lib/pcie_func/pcie_reg_dump.c
+index ba6641e..f7ec2b3 100644
+--- a/pcie/func_lib/pcie_func/pcie_reg_dump.c
++++ b/pcie/func_lib/pcie_func/pcie_reg_dump.c
+@@ -397,7 +397,12 @@ static int pcie_create_dumpreg_log_file(uint32_t port_id, uint32_t dump_level)
+ 	memset(dumpreg_log_file, 0, sizeof(dumpreg_log_file));
+ 	(void)strncpy((char *)dumpreg_log_file, file_name, MAX_LOG_NAME_LEN + 1);
+ 
+-	(void)remove((const char *)file_name);
++	if (access((const char *)file_name, F_OK) == 0) {
++		if (remove((const char *)file_name)) {
++			Err("remove %s failed, errno is %d\n", file_name, errno);
++			return -errno;
++		}
++	}
+ 	/* Add write permission to the file */
+ 	fd_file = fopen(file_name, "w+");
+ 	if (fd_file == NULL) {
+diff --git a/tool_lib/tool_cmd.c b/tool_lib/tool_cmd.c
+index db54f0f..409bb5d 100644
+--- a/tool_lib/tool_cmd.c
++++ b/tool_lib/tool_cmd.c
+@@ -206,7 +206,15 @@ void command_parse_and_excute(const int argc, const char **argv)
+ 		snprintf(major_cmd->err_str, sizeof(major_cmd->err_str), "locking failed.");
+ 		goto PARSE_OUT;
+ 	}
+-	major_cmd->execute(major_cmd);
++
++	if (major_cmd->execute) {
++		major_cmd->execute(major_cmd);
++	} else {
++		major_cmd->err_no = -EPERM;
++		snprintf(major_cmd->err_str, sizeof(major_cmd->err_str),
++			 "Command execute is null.");
++	}
++
+ 	tool_unlock(&lock_fd, UDA_FLOCK_BLOCK);
+ PARSE_OUT:
+ 	if (major_cmd->err_no)
+-- 
+2.45.0.windows.1
+

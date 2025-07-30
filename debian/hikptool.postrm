@@ -1,0 +1,18 @@
+#!/bin/sh
+set -e
+
+# postrm script for hikptool
+#
+# see: dh_installdeb(1)
+
+case "$1" in
+    remove|purge)
+        # Remove log directory if it exists
+        rm -rf /var/log/hikp/ 2>/dev/null || true
+        
+        # Update shared library cache
+        ldconfig
+        ;;
+esac
+
+#DEBHELPER# 

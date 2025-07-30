@@ -1,0 +1,52 @@
+#!/usr/bin/make -f
+# See debhelper(7) (uncomment to enable)
+# output every command that modifies files on the build system.
+#export DH_VERBOSE = 1
+
+# see FEATURE AREAS in dpkg-buildflags(1)
+#export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+# see ENVIRONMENT in dpkg-buildflags(1)
+# package maintainers to append CFLAGS etc to the default rather than
+# completely replacing them; in particular you should not add your own
+# -Werror or similar error checking compiler flags to packages for
+# upstream.
+#export DEB_CFLAGS_MAINT_APPEND  = -Wall -pedantic
+#export DEB_LDFLAGS_MAINT_APPEND = -Wl,--as-needed
+
+# see the effects of a change, rebuild the package after this (and then
+# of course, before uploading) and diff the result with the previous
+# one. You can use the following command to do that:
+#     debdiff --from-version 1.0.0-1 --to-version 1.0.0-2 --diffstat
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	# Extract source tarball if not already extracted
+	if [ ! -d "hikptool" ]; then \
+		tar -xzf hikptool-1.0.0.tar.gz; \
+	fi
+	# Create build directory and configure with cmake
+	mkdir -p build
+	cd build && cmake ../hikptool
+
+override_dh_auto_build:
+	# Build the project
+	cd build && make
+
+override_dh_auto_install:
+	# Install files to debian/hikptool/
+	dh_auto_install
+	mkdir -p debian/hikptool/usr/bin
+	mkdir -p debian/hikptool/usr/lib
+	install -m 755 build/hikptool debian/hikptool/usr/bin/
+	install -m 755 build/libhikptdev/src/rciep/libhikptdev.so.1 debian/hikptool/usr/lib/
+	install -m 755 build/libhikptdev/src/rciep/libhikptdev.so debian/hikptool/usr/lib/
+	install -m 755 build/libhikptdev/src/rciep/libhikptdev.so.1.0.0 debian/hikptool/usr/lib/
+
+override_dh_fixperms:
+	dh_fixperms
+	# Set specific permissions for hikptool binary
+	chmod 755 debian/hikptool/usr/bin/hikptool
+	chmod 755 debian/hikptool/usr/lib/libhikptdev.so.1.0.0 

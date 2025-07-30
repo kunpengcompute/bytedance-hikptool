@@ -1,0 +1,6 @@
+extend-diff-ignore = "^[^/]*\.(orig|rej)$"
+tar-ignore = .git
+tar-ignore = .gitignore
+tar-ignore = debian
+tar-ignore = *.tar.gz
+tar-ignore = *.spec 
