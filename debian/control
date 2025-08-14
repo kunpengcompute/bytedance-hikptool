@@ -2,7 +2,7 @@ Source: hikptool
 Section: utils
 Priority: optional
 Maintainer: veega2022 <zhuweijia@huawei.com>
-Build-Depends: debhelper (>= 11), cmake, gcc, make, pkg-config
+Build-Depends: debhelper (>= 11), cmake (>= 3.0.0), gcc (>= 8.3.0), make (>= 4.2.1), pkg-config (>= 0.29)
 Standards-Version: 4.5.1
 Homepage: https://gitee.com/openeuler/hikptool
 

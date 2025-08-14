@@ -10,7 +10,7 @@
 # See the Mulan PSL v2 for more details.
 
 project(hikptool C)
-
+cmake_minimum_required(VERSION 3.0.0)
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} \
  -O2 -fPIC -fPIE -Wall -Werror -Wextra -Wuninitialized -Wundef -Wunused -Wdate-time \
  -Wshadow -Wvla -Wdisabled-optimization -Wempty-body -Wignored-qualifiers \
@@ -19,7 +19,8 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} \
  -Wformat-nonliteral -Wduplicated-cond -Wtrampolines -Wlogical-op -Wsuggest-attribute=format \
  -Wduplicated-branches -Wmissing-include-dirs -Wmissing-declarations \
  -Wreturn-local-addr -Wredundant-decls -Wfloat-conversion -Wmissing-prototypes \
- -Wno-discarded-qualifiers -Wstrict-prototypes -fno-common -std=gnu11")
+ -Wno-discarded-qualifiers -Wstrict-prototypes -fno-common -std=gnu11 -Wno-sign-compare \
+ -Wno-format-truncation")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wfloat-equal -fstack-protector-strong -D_FORTIFY_SOURCE=2")
 set(CMAKE_SKIP_RPATH TRUE)
 
@@ -61,7 +62,7 @@ target_include_directories(hikptool PRIVATE ${HIKPTOOL_HEADER_DIR})
 target_link_directories(hikptool PRIVATE ${CMAKE_INSTALL_PREFIX}/lib)
 target_link_libraries(hikptool PRIVATE KPTDEV_SO)
 if (ENABLE_STATIC)
-    # I don¡¯t know why, but once you add double quotes to these
+    # I dont know why, but once you add double quotes to these
     # link parameters, an error will be reported.
     set(EXT_LINK_FLAGS -static-libgcc -static-libstdc++ -static)
     set_target_properties(hikptool PROPERTIES LINK_SEARCH_START_STATIC ON)

@@ -39,10 +39,10 @@ override_dh_auto_install:
 	install -m 755 build/hikptool debian/hikptool/usr/bin/
 	install -m 755 build/libhikptdev/src/rciep/libhikptdev.so.1 debian/hikptool/usr/lib/
 	install -m 755 build/libhikptdev/src/rciep/libhikptdev.so debian/hikptool/usr/lib/
-	install -m 755 build/libhikptdev/src/rciep/libhikptdev.so.1.0.0 debian/hikptool/usr/lib/
+	install -m 755 build/libhikptdev/src/rciep/libhikptdev.so.1.1.5 debian/hikptool/usr/lib/
 
 override_dh_fixperms:
 	dh_fixperms
 	# Set specific permissions for hikptool binary
 	chmod 755 debian/hikptool/usr/bin/hikptool
-	chmod 755 debian/hikptool/usr/lib/libhikptdev.so.1.0.0 
+	chmod 755 debian/hikptool/usr/lib/libhikptdev.so.1.1.5 
